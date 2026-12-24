@@ -71,11 +71,17 @@ Run `/security-review` before merging any change that touches this.
 Escalating strategy — **do not call the model when cheaper steps already answered**:
 
 1. **JSON-LD / schema.org `Recipe`** — parse `<script type="application/ld+json">`. Covers
-   the large majority of recipe sites. Handle `@graph` arrays and `Recipe` nested in
-   `@type` lists.
+   the large majority of recipe sites. Handle `@graph` arrays, `mainEntity`, and `Recipe`
+   nested in `@type` lists.
 2. **Microdata / RDFa** `itemtype="…/Recipe"`.
 3. **AI fallback** — strip scripts, styles, nav, and comments from the HTML, send the
-   remaining text to `extractFromWebContent`.
+   remaining text to `extractFromWebContent`. Also used when the metadata has a title but
+   neither ingredients nor steps; if the model fails then, the title is still returned.
+
+Two things are taken from the page itself, whichever step succeeded: the recipe's photo
+(metadata `image`, else `og:image`), downloaded over https into `DraftRecipe.photo` and
+silently skipped if it takes more than 10 seconds; and `<html lang>`, when the recipe does not
+state its language.
 
 `sourceUrl` is always stored, whichever step succeeded. Partial results are a success:
 a page yielding only a title opens the editor with the title and URL filled in.
@@ -91,8 +97,8 @@ redirects; cap response size and set a timeout.
 ## 4. Image import (PRD §9)
 
 - Accepts 1..n images, ordered — a recipe spanning several cookbook pages is one recipe.
-- Downscale and JPEG-compress before upload (target long edge ~1600px) to control tokens
-  and latency.
+- Downscale and JPEG-compress before upload (target long edge 1568px) to control tokens
+  and latency. `ImageDecoder` applies the EXIF rotation, because the new JPEG has no tag.
 - Send all pages in a single request so the model sees the whole recipe at once.
 - Handwriting is best-effort; low-confidence output is still shown for correction rather
   than rejected.

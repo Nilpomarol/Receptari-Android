@@ -25,12 +25,16 @@ data class DraftRecipe(
     val notes: String? = null,
     val ingredientSections: List<DraftSection> = emptyList(),
     val instructionSections: List<DraftSection> = emptyList(),
+    /** The source's photo, already downloaded so the review shows exactly what will be saved. */
+    val photo: ByteArray? = null,
 ) {
+    /** True when there is an actual recipe here and not just its name. */
+    val hasContent: Boolean
+        get() = (ingredientSections + instructionSections).any { it.lines.isNotEmpty() }
+
     /** True when nothing usable came back and there is no point opening the editor. */
     val isEmpty: Boolean
-        get() = title.isNullOrBlank() &&
-            ingredientSections.all { it.lines.isEmpty() } &&
-            instructionSections.all { it.lines.isEmpty() }
+        get() = title.isNullOrBlank() && !hasContent
 }
 
 /**

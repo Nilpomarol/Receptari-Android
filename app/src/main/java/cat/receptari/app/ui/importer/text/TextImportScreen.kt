@@ -40,11 +40,19 @@ fun TextImportRoute(
     onNavigateBack: () -> Unit,
     onDraftReady: () -> Unit,
     modifier: Modifier = Modifier,
+    sharedText: String? = null,
+    onSharedTextUsed: () -> Unit = {},
     viewModel: TextImportViewModel = hiltViewModel(),
 ) {
     val resources = LocalResources.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(sharedText) {
+        if (sharedText == null) return@LaunchedEffect
+        viewModel.onEvent(TextImportEvent.TextChanged(sharedText))
+        onSharedTextUsed()
+    }
 
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->

@@ -34,6 +34,8 @@ fun WebsiteImportSheetRoute(
     onDismiss: () -> Unit,
     onDraftReady: () -> Unit,
     modifier: Modifier = Modifier,
+    sharedUrl: String? = null,
+    onSharedUrlUsed: () -> Unit = {},
     viewModel: WebsiteImportViewModel = hiltViewModel(),
 ) {
     val resources = LocalResources.current
@@ -44,6 +46,13 @@ fun WebsiteImportSheetRoute(
     fun close(then: () -> Unit) {
         viewModel.onEvent(WebsiteImportEvent.Reset)
         then()
+    }
+
+    LaunchedEffect(sharedUrl) {
+        if (sharedUrl == null) return@LaunchedEffect
+        viewModel.onEvent(WebsiteImportEvent.Reset)
+        viewModel.onEvent(WebsiteImportEvent.UrlChanged(sharedUrl))
+        onSharedUrlUsed()
     }
 
     LaunchedEffect(Unit) {

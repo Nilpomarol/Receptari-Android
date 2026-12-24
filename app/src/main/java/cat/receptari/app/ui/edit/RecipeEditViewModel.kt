@@ -235,6 +235,7 @@ class RecipeEditViewModel @Inject constructor(
                 // Recorded now because the source language is only knowable at import time,
                 // and Phase 5 translation needs to know what it is translating from.
                 originalLanguage = draft.originalLanguage
+                draft.photo?.let { onEvent(RecipeEditEvent.ImagePicked(it)) }
             }
         }
 

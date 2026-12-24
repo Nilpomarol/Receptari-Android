@@ -297,6 +297,9 @@ Available options:
 3. From text.
 4. Create manually.
 
+A link or a recipe's text can also be shared into Receptari from another app, which opens the
+website or text import already filled in.
+
 All extraction-based imports must generate an editable preview before the recipe is saved.
 
 Flow:

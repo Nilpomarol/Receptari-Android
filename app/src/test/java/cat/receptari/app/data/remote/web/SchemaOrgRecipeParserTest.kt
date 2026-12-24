@@ -122,6 +122,82 @@ class SchemaOrgRecipeParserTest {
         assertEquals(listOf("Pas u.", "Pas dos.", "Pas tres."), draft.instructionSections.single().lines)
     }
 
+    private fun steps(instructions: String) =
+        parse(jsonLd("""{"@type":"Recipe","name":"X","recipeInstructions":$instructions}"""))!!
+            .instructionSections
+
+    @Test
+    fun `steps written as an HTML list or paragraphs stay separate`() {
+        listOf(
+            """"<ol><li>Pas u.</li><li>Pas <b>dos</b>.</li></ol>"""",
+            """"<p>Pas u.</p><p>Pas dos.</p>"""",
+            """"Pas u.\nPas dos."""",
+            """[{"@type":"HowToStep","text":"<p>Pas u.</p><p>Pas dos.</p>"}]""",
+            """[["Pas u.", "Pas dos."]]""",
+            """{"@type":"ItemList","itemListElement":[
+                {"@type":"ListItem","item":{"@type":"HowToStep","text":"Pas u."}},
+                {"@type":"HowToStep","name":"Pas dos."}]}""",
+        ).forEach { assertEquals(it, listOf("Pas u.", "Pas dos."), steps(it).single().lines) }
+    }
+
+    @Test
+    fun `steps outside any section are kept where they were`() {
+        val sections = steps(
+            """
+            [{"@type":"HowToStep","text":"Escalfar el forn."},
+             {"@type":"HowToSection","name":"Massa","itemListElement":[
+               {"@type":"HowToStep","text":"Barrejar."}]},
+             {"@type":"HowToStep","text":"Servir."}]
+            """,
+        )
+
+        assertEquals(listOf(null, "Massa", null), sections.map { it.name })
+        assertEquals(
+            listOf("Escalfar el forn.", "Barrejar.", "Servir."),
+            sections.flatMap { it.lines },
+        )
+    }
+
+    @Test
+    fun `a step's directions win over its heading`() {
+        val sections = steps(
+            """
+            [{"@type":"HowToStep","name":"Massa","itemListElement":[
+               {"@type":"HowToDirection","text":"Barrejar."},
+               {"@type":"HowToDirection","text":"Reposar."}]}]
+            """,
+        )
+
+        assertEquals(listOf("Barrejar.", "Reposar."), sections.single().lines)
+    }
+
+    @Test
+    fun `decodes entities`() {
+        val draft = parse(
+            jsonLd(
+                """{"@type":"Recipe","name":"Mac &amp; cheese","recipeIngredient":["&frac12; cup milk"]}""",
+            ),
+        )!!
+
+        assertEquals("Mac & cheese", draft.title)
+        assertEquals(listOf("½ cup milk"), draft.ingredientSections.single().lines)
+    }
+
+    @Test
+    fun `finds the recipe as the main entity of a page`() {
+        assertEquals(
+            "Truita",
+            parse(jsonLd("""{"@type":"WebPage","mainEntity":{"@type":"Recipe","name":"Truita"}}"""))!!.title,
+        )
+    }
+
+    @Test
+    fun `reads a duration that spells out empty years and months`() {
+        val draft = parse(jsonLd("""{"@type":"Recipe","name":"X","cookTime":"P0Y0M0DT0H35M0.000S"}"""))!!
+
+        assertEquals(35, draft.cookTimeMinutes)
+    }
+
     @Test
     fun `strips HTML out of ingredient text`() {
         val draft = parse(

@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import cat.receptari.app.core.designsystem.PaperActionButton
 import cat.receptari.app.core.designsystem.PaperNavigationItem
 import cat.receptari.app.ui.importer.AddRecipeSheet
+import cat.receptari.app.ui.importer.SharedImport
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,8 @@ fun ReceptariNavHost(
     navController: NavHostController = rememberNavController(),
     openRecipeId: String? = null,
     onRecipeOpened: () -> Unit = {},
+    sharedImport: SharedImport? = null,
+    onShareOpened: () -> Unit = {},
 ) {
     LaunchedEffect(openRecipeId) {
         openRecipeId?.let { recipeId ->
@@ -75,6 +78,20 @@ fun ReceptariNavHost(
     val showBottomBar = currentRoute in Destination.TopLevel
     var adding by rememberSaveable { mutableStateOf(false) }
     var importSheet by rememberSaveable { mutableStateOf<ImportSheet?>(null) }
+
+    // A share only fills in the import and opens it: reading a page can cost a model call, so
+    // starting it stays with the user, whatever app sent the text.
+    LaunchedEffect(sharedImport) {
+        if (sharedImport != null) adding = false
+        when (sharedImport) {
+            is SharedImport.Website -> importSheet = ImportSheet.Website
+            is SharedImport.Text -> {
+                importSheet = null
+                navController.navigate(Destination.IMPORT_TEXT) { launchSingleTop = true }
+            }
+            null -> Unit
+        }
+    }
 
     Column(modifier = modifier) {
     Box(modifier = Modifier.weight(1f)) {
@@ -196,6 +213,8 @@ fun ReceptariNavHost(
                 // The source screens have done their job once the draft exists; going back
                 // from the editor belongs on the page behind, not in the paste box.
                 onDraftReady = { navController.toDraftEditor() },
+                sharedText = (sharedImport as? SharedImport.Text)?.text,
+                onSharedTextUsed = onShareOpened,
             )
         }
 
@@ -263,6 +282,8 @@ fun ReceptariNavHost(
                 importSheet = null
                 navController.toDraftEditor()
             },
+            sharedUrl = (sharedImport as? SharedImport.Website)?.url,
+            onSharedUrlUsed = onShareOpened,
         )
         ImportSheet.Image -> ImageImportSheetRoute(
             onDismiss = { importSheet = null },

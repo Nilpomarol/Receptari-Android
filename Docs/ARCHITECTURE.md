@@ -150,6 +150,10 @@ Source ──► Extract ──► Structure ──► Preview / Edit ──► 
 | Text | user pastes text | `AiClient` |
 | Manual | — | — (straight to the edit screen) |
 
+Another app can start the website or text import by sharing `text/plain` to `MainActivity`:
+`sharedImport()` treats a link with a short caption as a page and anything else as recipe text.
+A share only fills in the form. Extraction can cost the user money, so it waits for their tap.
+
 The **Structure** step always produces the same type: a `DraftRecipe` — the domain recipe
 model with every field nullable and every ingredient carrying its `originalText`. The
 **Preview/Edit** step is the ordinary recipe edit screen bound to a `DraftRecipe`. Only on
@@ -216,6 +220,8 @@ fun scale(quantity: Quantity?, factor: Double): Quantity?
 - Ranges (`1–2 onions`) scale both bounds.
 - `QuantityFormatter` renders results as human quantities: common fractions (`½`, `¾`,
   `1 ⅓`) for small values, sensible rounding otherwise. Never `0.6666666667`.
+- The number multiplied is re-read from the line's text; the stored `quantity` is a fallback,
+  so recipes saved by an older parser scale correctly without being saved again.
 - Nothing here touches the database. The multiplier lives in `RecipeDetailUiState`.
 
 ---
@@ -227,6 +233,7 @@ ingredient names, and a concatenation of tag names. Written by the repository wh
 recipe is saved, in the same transaction.
 
 Query strategy: prefix-match tokens (`chicken*`) so partial matches work as PRD §6 requires.
+Punctuation splits a term exactly as the tokenizer does: `d'all` searches `d* all*`.
 Filters (favorite, tags, never-cooked, recently-cooked) and sorting are applied as SQL on
 the joined result, not in Kotlin.
 

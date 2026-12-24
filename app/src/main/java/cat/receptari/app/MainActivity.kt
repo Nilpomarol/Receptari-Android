@@ -15,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import cat.receptari.app.core.designsystem.theme.ReceptariTheme
+import cat.receptari.app.ui.importer.SharedImport
+import cat.receptari.app.ui.importer.sharedImport
 import cat.receptari.app.ui.navigation.ReceptariNavHost
 import dagger.hilt.android.AndroidEntryPoint
 import android.graphics.Color.TRANSPARENT
@@ -22,6 +24,7 @@ import android.graphics.Color.TRANSPARENT
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private var pendingRecipeId by mutableStateOf<String?>(null)
+    private var pendingShare by mutableStateOf<SharedImport?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Forced light, matching ReceptariTheme. Left on auto, a phone in dark mode would
@@ -48,6 +51,8 @@ class MainActivity : ComponentActivity() {
                     ReceptariNavHost(
                         openRecipeId = pendingRecipeId,
                         onRecipeOpened = { pendingRecipeId = null },
+                        sharedImport = pendingShare,
+                        onShareOpened = { pendingShare = null },
                     )
                 }
             }
@@ -62,6 +67,9 @@ class MainActivity : ComponentActivity() {
 
     private fun readIntent(intent: Intent) {
         pendingRecipeId = intent.getStringExtra(EXTRA_OPEN_RECIPE_ID)
+        if (intent.action == Intent.ACTION_SEND) {
+            pendingShare = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.let { sharedImport("$it") }
+        }
     }
 
     companion object {
