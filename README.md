@@ -14,9 +14,9 @@
   Android · Kotlin · Jetpack Compose · Catalan / Spanish / English
 </p>
 
-> **Status:** Version **1.0** is out. The core recipe book, import, translation, cooking,
+> **Status:** Version **1.1** is out. The core recipe book, import, translation, cooking,
 > backup, and private transfer flows are implemented. There is no Play Store release;
-> install the signed APK directly: [`Receptari-1.0.apk`](app/release/Receptari-1.0.apk)
+> install the signed APK directly: [`Receptari-1.1.apk`](app/release/Receptari-1.1.apk)
 > (Android 13+).
 
 ## Take a look
@@ -36,7 +36,8 @@ These are captures of the real app running with fictional sample recipes and
 
 - **Keep one personal collection.** Create and edit recipes, add photos, organize them with
   folders and tags, find them with search and filters, and record when you cooked them.
-- **Bring recipes in.** Import from a website, a photo, or pasted text. Extracted recipes
+- **Bring recipes in.** Import from a website, a photo, or pasted text, or share a link or
+  text into Receptari from another app. Extracted recipes
   open in the normal editor for review before they are saved. Website metadata is used
   directly when available, without an AI call.
 - **Cook without rewriting a recipe.** Scale ingredient amounts for a different number of
@@ -83,8 +84,8 @@ ship with any key.
 
 ## Signed release APK
 
-The current release is version `1.0` (`versionCode 2`), committed as
-[`app/release/Receptari-1.0.apk`](app/release/Receptari-1.0.apk). Release builds enable R8
+The current release is version `1.1` (`versionCode 3`), committed as
+[`app/release/Receptari-1.1.apk`](app/release/Receptari-1.1.apk). Release builds enable R8
 and resource shrinking. To sign a release, create a release keystore using Android Studio's
 **Build > Generate Signed Bundle/APK**, then copy `keystore.properties.example` to
 `keystore.properties` and fill in the keystore path, alias, and passwords. The keystore
