@@ -56,6 +56,18 @@ class FolderRepositoryImplTest {
     }
 
     @Test
+    fun `renaming onto another folder's name is refused, not a crash`() = runTest {
+        val sweets = existingFolder(name = "Postres")
+        dao.stored += sweets
+        dao.stored += existingFolder(name = "Sopes")
+
+        assertEquals(false, repository.update(sweets.id, "SOPES", FolderColor.GOLD, FolderIcon.CAKE))
+        assertEquals("Postres", dao.stored.single { it.id == sweets.id }.name)
+        // Its own name is not a clash: only the colour is changing.
+        assertEquals(true, repository.update(sweets.id, "Postres", FolderColor.GOLD, FolderIcon.CAKE))
+    }
+
+    @Test
     fun `delete removes the folder`() = runTest {
         val existing = existingFolder(name = "Postres")
         dao.stored += existing

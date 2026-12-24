@@ -201,8 +201,6 @@ class RecipeEditViewModel @Inject constructor(
     private val effectChannel = Channel<RecipeEditEffect>(Channel.BUFFERED)
     val effects: Flow<RecipeEditEffect> = effectChannel.receiveAsFlow()
 
-    /** Preserved so an edit does not reset when the recipe was originally created. */
-    private var createdAt: Instant = Instant.now(clock)
     private var originalTitle: String? = null
     private var originalLanguage: String? = null
     private var displayLanguage: String? = null
@@ -265,7 +263,6 @@ class RecipeEditViewModel @Inject constructor(
             return@launch
         }
 
-        createdAt = recipe.createdAt
         originalTitle = recipe.originalTitle
         originalLanguage = recipe.originalLanguage
         displayLanguage = recipe.displayLanguage
@@ -484,29 +481,30 @@ class RecipeEditViewModel @Inject constructor(
             sourceUrl = state.sourceUrl.trim().takeIf { it.isNotEmpty() },
             originalLanguage = originalLanguage,
             displayLanguage = displayLanguage,
-            createdAt = createdAt,
+            createdAt = now,
             updatedAt = now,
             ingredientSections = state.ingredientSections.toIngredientSections(),
             instructionSections = state.instructionSections.toInstructionSections(),
         )
 
-        // Favourite, rating, tags and folder are owned by the recipe page. Read them back at
-        // save time so the editor never clobbers them with stale or default values.
-        val current = if (state.isNew) null else recipeRepository.getRecipe(state.id)
-        val merged = current?.let {
+        // Favourite, rating, tags and folder are owned by the recipe page. Take them from what
+        // is stored at save time so the editor never clobbers them with stale or default values.
+        // Whether it exists is the database's answer, not the form's: a "new" form can be saved
+        // a second time.
+        val existed = recipeRepository.update(state.id) { current ->
             recipe.copy(
-                isFavorite = it.isFavorite,
-                rating = it.rating,
-                tags = it.tags,
-                folder = it.folder,
+                createdAt = current.createdAt,
+                isFavorite = current.isFavorite,
+                rating = current.rating,
+                tags = current.tags,
+                folder = current.folder,
             )
-        } ?: recipe
-
-        recipeRepository.save(merged)
+        }
+        if (!existed) recipeRepository.save(recipe)
 
         // The outcome is settled: every image written during this edit, plus the one
         // the recipe used to reference, is now dead weight unless it is the one saved.
-        val keep = merged.imagePath
+        val keep = recipe.imagePath
         (imagesWrittenThisSession + listOfNotNull(savedSnapshot.imagePath))
             .distinct()
             .filterNot { it == keep }
@@ -514,7 +512,7 @@ class RecipeEditViewModel @Inject constructor(
         imagesWrittenThisSession.clear()
 
         savedSnapshot = _uiState.value
-        effectChannel.send(RecipeEditEffect.Saved(merged.id))
+        effectChannel.send(RecipeEditEffect.Saved(recipe.id))
     }
 
     /**

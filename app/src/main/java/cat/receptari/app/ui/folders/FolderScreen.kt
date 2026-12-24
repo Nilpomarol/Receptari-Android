@@ -22,6 +22,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,10 +70,14 @@ fun FolderRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val library by libraryViewModel.uiState.collectAsStateWithLifecycle()
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val nameTakenMessage = stringResource(R.string.folders_name_taken)
+
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 FolderContentsEffect.Deleted -> onNavigateBack()
+                FolderContentsEffect.NameTaken -> snackbarHostState.showSnackbar(nameTakenMessage)
             }
         }
     }
@@ -79,6 +85,7 @@ fun FolderRoute(
     FolderScreen(
         state = state,
         library = library,
+        snackbarHostState = snackbarHostState,
         onEvent = viewModel::onEvent,
         onLibraryEvent = libraryViewModel::onEvent,
         onNavigateBack = onNavigateBack,
@@ -92,6 +99,7 @@ fun FolderRoute(
 fun FolderScreen(
     state: FolderContentsUiState,
     library: LibraryUiState,
+    snackbarHostState: SnackbarHostState,
     onEvent: (FolderContentsEvent) -> Unit,
     onLibraryEvent: (LibraryEvent) -> Unit,
     onNavigateBack: () -> Unit,
@@ -104,6 +112,7 @@ fun FolderScreen(
 
     PaperScaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         // The header carries the folder itself: its icon and name, the recipe count under
         // them, and the actions at the end, all flat on the paper above one hairline.
         topBar = {
@@ -309,6 +318,7 @@ private fun FolderScreenPreview() {
                 isLoading = false,
             ),
             library = LibraryUiState(isLoading = false),
+            snackbarHostState = remember { SnackbarHostState() },
             onEvent = {},
             onLibraryEvent = {},
             onNavigateBack = {},

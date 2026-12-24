@@ -43,6 +43,9 @@ sealed interface FolderContentsEvent {
 sealed interface FolderContentsEffect {
     /** The folder is gone; the screen has nothing left to show. */
     data object Deleted : FolderContentsEffect
+
+    /** Another folder already has the name, so nothing was changed. */
+    data object NameTaken : FolderContentsEffect
 }
 
 @HiltViewModel
@@ -88,7 +91,9 @@ class FolderViewModel @Inject constructor(
                 val name = event.name.trim()
                 if (name.isEmpty()) return
                 viewModelScope.launch {
-                    folderRepository.update(folderId, name, event.color, event.icon)
+                    if (!folderRepository.update(folderId, name, event.color, event.icon)) {
+                        effectChannel.send(FolderContentsEffect.NameTaken)
+                    }
                 }
             }
 

@@ -74,20 +74,24 @@ object UnitNormalizer {
 
         val target = targetFor(unit, sourceToken) ?: return text
 
-        // Nothing to gain from rewriting a line that is already correct — and not rewriting
-        // it keeps the stored text byte-identical to what the source wrote.
-        if (target.factor == 1.0 && target.unit == sourceToken) return text
+        val end = measurement.range.last + 1
+
+        // Only the spelling of the unit changes, so the number stays exactly as written:
+        // 113 grams is 113 g, not the 115 g a converted ounce would be rounded to.
+        if (target.factor == 1.0) {
+            return text.take(end - sourceToken.length) + target.unit + text.substring(end)
+        }
 
         val quantity = QuantityFormatter.formatRange(
-            min = convert(measurement.quantity, target),
-            max = measurement.quantityMax?.let { convert(it, target) },
+            min = measurement.quantity * target.factor,
+            max = measurement.quantityMax?.times(target.factor),
             unit = target.unit,
             locale = locale,
         )
 
         return text.take(measurement.range.first) +
             "$quantity ${target.unit}" +
-            text.substring(measurement.range.last + 1)
+            text.substring(end)
     }
 
     /**
@@ -99,14 +103,25 @@ object UnitNormalizer {
      */
     fun normalizeInstruction(text: String): String =
         FAHRENHEIT.replace(text) { match ->
-            val fahrenheit = match.groupValues[1].toDoubleOrNull()
-                ?: return@replace match.value
-            val celsius = round((fahrenheit - 32) * 5 / 9 / 5) * 5
-            "${celsius.toLong()} °C"
+            val (from, separator, to) = match.destructured
+            val start = if (from.isEmpty()) "" else "${toCelsius(from)}$separator"
+            "$start${toCelsius(to)} °C"
         }
 
-    private val FAHRENHEIT =
-        Regex("""(\d{2,3})\s*(?:°\s*F|℉|degrees\s+F(?:ahrenheit)?|º\s*F)\b""", RegexOption.IGNORE_CASE)
+    private fun toCelsius(fahrenheit: String): Long =
+        (round((fahrenheit.toDouble() - 32) * 5 / 9 / 5) * 5).toLong()
+
+    /**
+     * `350°F`, `350 F`, `350-375°F`, `350°F to 375°F`. A temperature the source already gives
+     * in Celsius next to it — `350°F (175°C)` — is left alone rather than printed twice.
+     */
+    private val FAHRENHEIT = Regex(
+        """(?<!\d)(?<!C\s{0,2}[(/]\s{0,2})""" +
+            """(?:(\d{3})\s*(?:[°º]\s*F?|℉|F)?(\s*[-–—]\s*|\s+(?:a|to|o|or)\s+))?""" +
+            """(\d{2,3})\s*(?:[°º]\s*F|℉|degrees\s+F(?:ahrenheit)?|(?-i:F))""" +
+            """(?![\p{L}\d])(?!\s*[(/]\s*\d{2,3}\s*[°º]?\s*C\b)""",
+        RegexOption.IGNORE_CASE,
+    )
 
     private fun targetFor(unit: String, sourceToken: String): Conversion? {
         CONVERSIONS[unit]?.let { return it }
@@ -116,7 +131,4 @@ object UnitNormalizer {
         }
         return null
     }
-
-    private fun convert(value: Double, target: Conversion): Double =
-        if (target.factor == 1.0) value else value * target.factor
 }

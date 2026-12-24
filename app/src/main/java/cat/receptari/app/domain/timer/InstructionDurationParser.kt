@@ -43,8 +43,14 @@ object InstructionDurationParser {
     private val DURATION = Regex(
         pattern = """(?i)(\d+(?:[.,]\d+)?)\s*($UNIT_PATTERN)\b""",
     )
+
+    /**
+     * `10-15 min`, `10 a 15 minuts`, `10 min or 15 min`, `between 10 and 15 minutes`. With a
+     * unit on both sides "and" is a sum instead — `1 hora i 30 minuts`.
+     */
     private val RANGE = Regex(
-        pattern = """(?i)\d+\s*[-–—]\s*\d+\s*($UNIT_PATTERN)\b""",
+        pattern = """(?i)\d+(?:(?:\s*(?:$UNIT_PATTERN))?(?:\s*[-–—]\s*|\s+(?:a|to|o|or)\s+)""" +
+            """|\s+(?:i|y|and)\s+)\d+(?:[.,]\d+)?\s*(?:$UNIT_PATTERN)\b""",
     )
 
     private const val MAX_MINUTES = 24L * 60L

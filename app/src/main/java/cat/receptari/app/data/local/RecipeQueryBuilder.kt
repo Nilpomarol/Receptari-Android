@@ -86,14 +86,14 @@ object RecipeQueryBuilder {
      * Turns what the user typed into an FTS4 MATCH expression.
      *
      * Every term gets a `*` so partial matches work (PRD §6: "chick" finds "chicken"), and
-     * everything that is not a letter or digit is dropped — FTS4 treats characters like
+     * everything that is not a letter or digit separates terms — FTS4 treats characters like
      * `"`, `*`, `(`, `-` and `:` as syntax, so passing raw input through would throw a
-     * SQLite error on perfectly ordinary typing.
+     * SQLite error on perfectly ordinary typing. Separates rather than vanishes, because the
+     * index splits there too: "d'all" is stored as `d` and `all`, never as `dall`.
      */
     fun matchExpression(searchQuery: String): String? {
         val terms = searchQuery
-            .split(Regex("\\s+"))
-            .map { term -> term.filter { it.isLetterOrDigit() } }
+            .split(Regex("[^\\p{L}\\p{N}\\p{M}]+"))
             .filter { it.isNotEmpty() }
 
         if (terms.isEmpty()) return null

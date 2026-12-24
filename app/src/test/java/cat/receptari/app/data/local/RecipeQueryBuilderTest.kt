@@ -41,6 +41,13 @@ class RecipeQueryBuilderTest {
     }
 
     @Test
+    fun `punctuation inside a word separates terms the way the index does`() {
+        assertEquals("d* all*", RecipeQueryBuilder.matchExpression("d'all"))
+        assertEquals("col* liflor*", RecipeQueryBuilder.matchExpression("col·liflor"))
+        assertEquals("extra* verge*", RecipeQueryBuilder.matchExpression("extra-verge"))
+    }
+
+    @Test
     fun `input made only of punctuation yields no expression`() {
         assertNull(RecipeQueryBuilder.matchExpression("\"\""))
         assertNull(RecipeQueryBuilder.matchExpression("---"))

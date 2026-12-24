@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Instant
@@ -31,6 +33,9 @@ class RecipeRepositoryImpl @Inject constructor(
 ) : RecipeRepository {
 
     private val json = Json { encodeDefaults = true }
+
+    /** Keeps the read and the write of [update] together. This class is a singleton. */
+    private val updateLock = Mutex()
 
     override fun observeSummaries(query: RecipeQuery): Flow<List<RecipeSummary>> =
         recipeDao.observeSummaries(RecipeQueryBuilder.build(query))
@@ -71,6 +76,13 @@ class RecipeRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun update(id: String, transform: (Recipe) -> Recipe): Boolean =
+        updateLock.withLock {
+            val current = getRecipe(id) ?: return@withLock false
+            save(transform(current))
+            true
+        }
+
     override suspend fun delete(id: String): Unit = withContext(ioDispatcher) {
         // Read the image path before the row disappears, otherwise the file is orphaned
         // in internal storage forever.
@@ -80,7 +92,9 @@ class RecipeRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setFavorite(id: String, isFavorite: Boolean): Unit =
-        withContext(ioDispatcher) {
-            recipeDao.setFavorite(id, isFavorite, Instant.now(clock).toEpochMilli())
+        updateLock.withLock {
+            withContext(ioDispatcher) {
+                recipeDao.setFavorite(id, isFavorite, Instant.now(clock).toEpochMilli())
+            }
         }
 }

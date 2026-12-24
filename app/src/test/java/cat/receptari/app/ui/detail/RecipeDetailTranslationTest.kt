@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -79,6 +80,40 @@ class RecipeDetailTranslationTest {
         assertEquals("ca", recipeRepository.saved!!.displayLanguage)
         assertEquals(RecipeDetailEffect.TranslationApplied, viewModel.effects.first())
         assertTrue(RecipeLanguage.CATALAN in viewModel.uiState.value.translatedLanguages)
+    }
+
+    @Test
+    fun `a rating given while translating survives the translation`() = runTest {
+        val recipes = FakeRecipeRepository(sourceRecipe())
+        translateWhile(recipes) { recipes.update(RECIPE_ID) { it.copy(rating = 4) } }
+
+        assertEquals("Pa amb oli", recipes.saved!!.title)
+        assertEquals(4, recipes.saved!!.rating)
+    }
+
+    @Test
+    fun `an edit made while translating is not overwritten by the old wording`() = runTest {
+        val recipes = FakeRecipeRepository(sourceRecipe())
+        val viewModel = translateWhile(recipes) {
+            recipes.update(RECIPE_ID) { it.copy(title = "Garlic toast") }
+        }
+
+        assertEquals("Garlic toast", recipes.saved!!.title)
+        assertTrue(viewModel.effects.first() is RecipeDetailEffect.TranslationFailed)
+    }
+
+    private fun TestScope.translateWhile(
+        recipes: FakeRecipeRepository,
+        change: suspend () -> Unit,
+    ): RecipeDetailViewModel {
+        val viewModel = detailViewModel(recipes, FakeTranslationRepository(), FakeTranslator(change))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        runCurrent()
+        viewModel.onEvent(RecipeDetailEvent.Translate(RecipeLanguage.CATALAN))
+        runCurrent()
+        return viewModel
     }
 
     @Test
@@ -126,7 +161,7 @@ class RecipeDetailTranslationTest {
         override fun observeAllWithCounts(): Flow<List<FolderSummary>> = kotlinx.coroutines.flow.flowOf(emptyList())
         override suspend fun create(name: String, color: FolderColor, icon: FolderIcon): Folder =
             Folder(id = "f1", name = name, color = color, icon = icon)
-        override suspend fun update(id: String, name: String, color: FolderColor, icon: FolderIcon) = Unit
+        override suspend fun update(id: String, name: String, color: FolderColor, icon: FolderIcon) = true
         override suspend fun delete(id: String) = Unit
     }
 
@@ -169,9 +204,12 @@ class RecipeDetailTranslationTest {
         ): Set<String> = available
     }
 
-    private class FakeTranslator : RecipeTranslator {
-        override suspend fun translate(request: TranslationRequest): Result<TranslationResult> =
-            Result.success(
+    private class FakeTranslator(
+        private val whileTranslating: suspend () -> Unit = {},
+    ) : RecipeTranslator {
+        override suspend fun translate(request: TranslationRequest): Result<TranslationResult> {
+            whileTranslating()
+            return Result.success(
                 TranslationResult(
                     title = "Pa amb oli",
                     sourceLanguage = "en",
@@ -181,6 +219,7 @@ class RecipeDetailTranslationTest {
                     steps = emptyList(),
                 ),
             )
+        }
 
         override suspend fun testKey(): Result<Unit> = Result.success(Unit)
 
@@ -198,6 +237,11 @@ class RecipeDetailTranslationTest {
             this.recipe.value = recipe
         }
         override fun observeSummaries(query: RecipeQuery): Flow<List<RecipeSummary>> = flowOf(emptyList())
+        override suspend fun update(id: String, transform: (Recipe) -> Recipe): Boolean {
+            save(transform(getRecipe(id) ?: return false))
+            return true
+        }
+
         override suspend fun delete(id: String) = Unit
         override suspend fun setFavorite(id: String, isFavorite: Boolean) = Unit
     }

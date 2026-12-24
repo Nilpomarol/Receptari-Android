@@ -43,6 +43,25 @@ class TranslateRecipe @Inject constructor(
     }
 }
 
+/**
+ * Lays the language of [translated] over this recipe, keeping everything else — rating, notes,
+ * tags, times — as it is here. Fails when the source text has changed since it was translated:
+ * applying the result would put the old wording back over the edit.
+ */
+fun Recipe.withTranslation(translated: Recipe): Recipe {
+    check(translationSourceFingerprint() == translated.translationSourceFingerprint()) {
+        "The recipe changed while it was being translated"
+    }
+    return copy(
+        title = translated.title,
+        originalTitle = translated.originalTitle,
+        originalLanguage = translated.originalLanguage,
+        displayLanguage = translated.displayLanguage,
+        ingredientSections = translated.ingredientSections,
+        instructionSections = translated.instructionSections,
+    )
+}
+
 private data class PreparedIngredient(
     val id: String,
     val renderer: IngredientTranslationRenderer.PreparedIngredient,

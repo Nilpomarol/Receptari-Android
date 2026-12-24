@@ -31,7 +31,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(TRANSPARENT, TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        pendingRecipeId = intent.getStringExtra(EXTRA_OPEN_RECIPE_ID)
+        // A rotation or a relaunch from recents hands back the old intent, already acted on.
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) readIntent(intent)
         setContent {
             ReceptariTheme {
                 // Flat parchment, not paperBackground: each screen's PaperScaffold draws
@@ -55,6 +57,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        readIntent(intent)
+    }
+
+    private fun readIntent(intent: Intent) {
         pendingRecipeId = intent.getStringExtra(EXTRA_OPEN_RECIPE_ID)
     }
 

@@ -154,6 +154,23 @@ class RecipeEditImageLifecycleTest {
         assertEquals(listOf(picked), imageStore.deleted)
     }
 
+    @Test
+    fun `saving a new recipe's form twice keeps what the recipe page added`() = runTest {
+        val viewModel = editorFor(existingImage = null, handle = SavedStateHandle())
+        repository.recipe = null
+        viewModel.onEvent(RecipeEditEvent.TitleChanged("Fricandó"))
+        viewModel.onEvent(RecipeEditEvent.Save)
+        repository.recipe = repository.recipe!!.copy(rating = 5, isFavorite = true)
+
+        viewModel.onEvent(RecipeEditEvent.TitleChanged("Fricandó de vedella"))
+        viewModel.onEvent(RecipeEditEvent.Save)
+
+        val stored = repository.recipe!!
+        assertEquals("Fricandó de vedella", stored.title)
+        assertEquals(5, stored.rating)
+        assertTrue(stored.isFavorite)
+    }
+
     // --- helpers ------------------------------------------------------------------
 
     private fun editorFor(
@@ -208,6 +225,11 @@ class RecipeEditImageLifecycleTest {
         override suspend fun save(recipe: Recipe) {
             saved += recipe
             this.recipe = recipe
+        }
+
+        override suspend fun update(id: String, transform: (Recipe) -> Recipe): Boolean {
+            save(transform(getRecipe(id) ?: return false))
+            return true
         }
 
         override suspend fun delete(id: String) = Unit

@@ -55,17 +55,22 @@ class FolderRepositoryImpl @Inject constructor(
         name: String,
         color: FolderColor,
         icon: FolderIcon,
-    ): Unit = withContext(ioDispatcher) {
+    ): Boolean = withContext(ioDispatcher) {
         val trimmed = name.trim()
+        val normalized = Folder.normalize(trimmed)
+        val clash = folderDao.findByNormalizedName(normalized)
+        if (clash != null && clash.id != id) return@withContext false
+
         folderDao.upsert(
             FolderEntity(
                 id = id,
                 name = trimmed,
-                normalizedName = Folder.normalize(trimmed),
+                normalizedName = normalized,
                 color = color.name,
                 icon = icon.name,
             ),
         )
+        true
     }
 
     override suspend fun delete(id: String): Unit = withContext(ioDispatcher) {

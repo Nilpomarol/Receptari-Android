@@ -36,22 +36,36 @@ object IngredientParser {
 
     private val NOTE_IN_PARENTHESES = Regex("""\(([^)]*)\)""")
 
-    /** `1-2`, `1–2`, `1 a 2`, `2 to 3`. The separator must be a token, not just a space. */
-    private val RANGE = Regex("""^($DECIMAL)\s*(?:-|–|—|\ba\b|\bto\b)\s*($DECIMAL)""")
+    /**
+     * `1 1/2`, `1½`, `1-1/2`, `1 i 1/2` — a whole part followed by a fraction. Only a glyph
+     * may touch the whole number: `11/2` is a fraction, not one and a half.
+     */
+    private const val MIXED =
+        """\d+(?:\s*[$FRACTION_GLYPHS]|(?:\s+(?:(?:i|y|and)\s+)?|\s*-\s*)$FRACTION)"""
 
-    /** `1 1/2`, `1 ½` — a whole part followed by a fraction. */
-    private val MIXED = Regex("""^(\d+)\s+($FRACTION)""")
+    /** One number however it is written. Order matters: the longest reading comes first. */
+    private val NUMBER = Regex("$MIXED|$FRACTION|$DECIMAL", RegexOption.IGNORE_CASE)
 
-    private val FRACTION_ONLY = Regex("""^($FRACTION)""")
+    /** The rest of `1-2`, `1–2`, `1 a 2`, `2 or 3`. The separator must be a token, not just a space. */
+    private val RANGE_END = Regex(
+        """(?:\s*[-–—]\s*|\s+(?:a|to|o|ó|u|or)\s+)($MIXED|$FRACTION|$DECIMAL)""",
+        RegexOption.IGNORE_CASE,
+    )
 
-    private val PLAIN = Regex("""^($DECIMAL)""")
+    private val TRAILING_FRACTION = Regex("$FRACTION$")
+
+    /** `1.000`, `12,500` — but not `0.125`. */
+    private val THOUSANDS = Regex("""[1-9]\d{0,2}[.,]\d{3}""")
+
+    /** Small units, where `1.500` can only mean fifteen hundred. `1.500 kg` is one and a half. */
+    private val THOUSANDS_UNITS = setOf("mg", "g", "ml")
 
     /**
      * Words that link a unit to the ingredient it measures. Stripped so `200 ml de nata`
      * yields the name "nata" rather than "de nata".
      */
     private val CONNECTORS = listOf(
-        "de la ", "de les ", "de los ", "de las ", "dels ", "del ", "de ", "d'", "of ",
+        "de la ", "de les ", "de los ", "de las ", "dels ", "del ", "de ", "d'", "d’", "of ",
     )
 
     fun parse(rawText: String): ParsedIngredient? {
@@ -171,35 +185,33 @@ object IngredientParser {
     private data class Quantity(val min: Double, val max: Double?, val consumedChars: Int)
 
     private fun parseQuantity(text: String): Quantity? {
-        RANGE.find(text)?.let { match ->
-            val min = parseNumber(match.groupValues[1]) ?: return@let
-            val max = parseNumber(match.groupValues[2]) ?: return@let
-            return Quantity(min, max, match.value.length)
-        }
+        val first = NUMBER.matchAt(text, 0) ?: return null
+        val second = RANGE_END.matchAt(text, first.range.last + 1)
+        val end = (second ?: first).range.last + 1
 
-        MIXED.find(text)?.let { match ->
-            val whole = match.groupValues[1].toDoubleOrNull() ?: return@let
-            val fraction = parseFraction(match.groupValues[2]) ?: return@let
-            return Quantity(whole + fraction, null, match.value.length)
-        }
+        val unit = text.substring(end).trimStart().takeWhile { !it.isWhitespace() }
+        val groupsThousands = UnitLexicon.canonicalize(unit) in THOUSANDS_UNITS
 
-        FRACTION_ONLY.find(text)?.let { match ->
-            // A fraction-shaped token that will not resolve — "1/0" — is malformed. Falling
-            // through to PLAIN would silently read it as its numerator, which is a wrong
-            // number rather than an absent one.
-            val value = parseFraction(match.groupValues[1])
-            return value?.let { Quantity(it, null, match.value.length) }
-        }
-
-        PLAIN.find(text)?.let { match ->
-            val value = parseNumber(match.groupValues[1]) ?: return@let
-            return Quantity(value, null, match.value.length)
-        }
-
-        return null
+        // A fraction that will not resolve — "1/0" — makes the quantity absent. Reading it as
+        // its numerator would be a wrong number rather than a missing one.
+        val min = parseNumber(first.value, groupsThousands) ?: return null
+        val max = second?.let { parseNumber(it.groupValues[1], groupsThousands) ?: return null }
+        return Quantity(min, max, end)
     }
 
-    private fun parseNumber(text: String): Double? = text.replace(',', '.').toDoubleOrNull()
+    private fun parseNumber(text: String, groupsThousands: Boolean): Double? {
+        val fraction = TRAILING_FRACTION.find(text)
+        if (fraction != null) {
+            val whole = text.takeWhile { it.isDigit() }
+                .takeIf { fraction.range.first > 0 }
+                ?.toDoubleOrNull() ?: 0.0
+            return parseFraction(fraction.value)?.let { whole + it }
+        }
+        if (groupsThousands && THOUSANDS.matches(text)) {
+            return text.filter { it.isDigit() }.toDouble()
+        }
+        return text.replace(',', '.').toDoubleOrNull()
+    }
 
     private fun parseFraction(text: String): Double? {
         val trimmed = text.trim()

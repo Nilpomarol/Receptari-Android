@@ -19,7 +19,11 @@ interface FolderRepository {
      */
     suspend fun create(name: String, color: FolderColor, icon: FolderIcon): Folder
 
-    suspend fun update(id: String, name: String, color: FolderColor, icon: FolderIcon)
+    /**
+     * Returns false and changes nothing when another folder already has that name. Merging the
+     * two would lose which recipe came from where.
+     */
+    suspend fun update(id: String, name: String, color: FolderColor, icon: FolderIcon): Boolean
 
     /** Recipes filed under this folder become unfiled; they are never deleted (PRD §5). */
     suspend fun delete(id: String)

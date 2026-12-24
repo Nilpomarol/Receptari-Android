@@ -240,6 +240,7 @@
     <string name="folder_empty_body">Afegeix-hi receptes des de l\'editor.</string>
     <string name="folders_add_hint">Nom de la carpeta</string>
     <string name="folders_add">Crea</string>
+    <string name="folders_name_taken">Ja tens una carpeta amb aquest nom.</string>
     <string name="folders_rename">Canvia el nom</string>
     <string name="folders_delete">Elimina la carpeta</string>
     <string name="folders_delete_confirm_title">Vols eliminar la carpeta?</string>

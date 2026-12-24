@@ -230,6 +230,7 @@
     <string name="folder_empty_body">Añade recetas desde el editor.</string>
     <string name="folders_add_hint">Nombre de la carpeta</string>
     <string name="folders_add">Crear</string>
+    <string name="folders_name_taken">Ya tienes una carpeta con ese nombre.</string>
     <string name="folders_rename">Cambiar el nombre</string>
     <string name="folders_delete">Eliminar la carpeta</string>
     <string name="folders_delete_confirm_title">¿Eliminar la carpeta?</string>

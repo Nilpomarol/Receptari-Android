@@ -245,12 +245,14 @@ Deterministic, free, and testable against the existing fixture corpus. It works 
 entry as well as imports. And because it runs before an editable preview, the user is the
 one who approves the result — which is what PRD §14 actually asks for.
 
-Three limits define what it may do:
+Four limits define what it may do:
 
 - **Only the leading `quantity [unit]` span is replaced.** The connector, name, note and
   punctuation are copied through byte-for-byte. This is the same surgical substitution
   scaling uses, for the same reason: rebuilding a line from parsed fields yields
   "3 grans all" for "3 grans d'all" (see ADR-005).
+- **Abbreviating leaves the number as written.** `113 grams` becomes `113 g`. Only a real
+  conversion rounds its result to what a kitchen scale shows.
 - **Conversions are exact arithmetic only** — oz→g, lb→g, cup→ml, °F→°C. Volume-to-mass is
   excluded by design; it needs per-ingredient density and would silently produce recipes
   that fail.

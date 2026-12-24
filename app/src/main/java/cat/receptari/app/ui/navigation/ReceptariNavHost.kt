@@ -32,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -182,9 +181,10 @@ fun ReceptariNavHost(
                         navController.popBackStack()
                     } else {
                         // A newly created recipe should land on its own page, and going
-                        // back from there belongs in the library rather than the empty form.
-                        navController.popBackStack(Destination.LIBRARY, inclusive = false)
-                        navController.navigate(Destination.detail(recipeId))
+                        // back from there belongs on the page they came from, not in the form.
+                        navController.navigate(Destination.detail(recipeId)) {
+                            popUpTo(Destination.EDIT_ROUTE) { inclusive = true }
+                        }
                     }
                 },
             )
@@ -194,7 +194,7 @@ fun ReceptariNavHost(
             TextImportRoute(
                 onNavigateBack = navController::popBackStack,
                 // The source screens have done their job once the draft exists; going back
-                // from the editor belongs in the library, not in the paste box.
+                // from the editor belongs on the page behind, not in the paste box.
                 onDraftReady = { navController.toDraftEditor() },
             )
         }
@@ -316,16 +316,17 @@ private val TopLevelTabs = listOf(
 /** Switches tabs; a tab always opens fresh at its root (scroll, filters, pushed pages are dropped). */
 private fun NavHostController.navigateToTab(route: String) {
     navigate(route) {
-        popUpTo(graph.findStartDestination().id) { inclusive = true }
+        popUpTo(graph.id) { inclusive = true }
         launchSingleTop = true
     }
 }
 
 /**
- * Clears the import screens off the back stack and opens the editor on the pending draft.
+ * Opens the editor on the pending draft in place of the import screen, if one is open.
  * Shared by all three import sources so they behave identically once extraction succeeds.
  */
 private fun NavHostController.toDraftEditor() {
-    popBackStack(Destination.LIBRARY, inclusive = false)
-    navigate(Destination.edit())
+    navigate(Destination.edit()) {
+        popUpTo(Destination.IMPORT_TEXT) { inclusive = true }
+    }
 }

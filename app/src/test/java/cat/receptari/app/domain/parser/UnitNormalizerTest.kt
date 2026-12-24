@@ -111,7 +111,15 @@ class UnitNormalizerTest {
 
     @Test
     fun `ranges are converted at both ends`() {
-        assertEquals("1–2 cs d'oli", normalize("1-2 cullerades d'oli"))
+        assertEquals("225–455 g de mantega", normalize("8-16 oz de mantega"))
+        assertEquals("1-2 cs d'oli", normalize("1-2 cullerades d'oli"))
+    }
+
+    @Test
+    fun `abbreviating a unit never touches the number`() {
+        assertEquals("113 g de mantega", normalize("113 grams de mantega"))
+        assertEquals("12.5 g de llevat", normalize("12.5 grams de llevat"))
+        assertEquals("1.234 kg de patates", normalize("1.234 quilos de patates"))
     }
 
     @Test
@@ -159,6 +167,22 @@ class UnitNormalizerTest {
             "Preheat to 220 °C.",
             UnitNormalizer.normalizeInstruction("Preheat to 425 degrees F."),
         )
+    }
+
+    @Test
+    fun `fahrenheit is recognised however it is written`() {
+        fun convert(text: String) = UnitNormalizer.normalizeInstruction(text)
+
+        assertEquals("Bake at 175-190 °C.", convert("Bake at 350-375°F."))
+        assertEquals("Bake at 175 to 190 °C.", convert("Bake at 350°F to 375°F."))
+        assertEquals("Bake at 175 °C.", convert("Bake at 350℉."))
+        assertEquals("Bake at 175 °C.", convert("Bake at 350F."))
+    }
+
+    @Test
+    fun `a temperature already given in celsius is not repeated`() {
+        listOf("Bake at 350°F (175°C).", "Bake at 180°C/350°F.", "Bake at 180 °C (350 °F).")
+            .forEach { assertEquals(it, UnitNormalizer.normalizeInstruction(it)) }
     }
 
     @Test

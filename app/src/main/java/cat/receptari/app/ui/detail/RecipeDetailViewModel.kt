@@ -17,6 +17,7 @@ import cat.receptari.app.domain.scaling.ServingScaler
 import cat.receptari.app.domain.timer.TimerMath
 import cat.receptari.app.domain.translation.TranslateRecipe
 import cat.receptari.app.domain.translation.translationSourceFingerprint
+import cat.receptari.app.domain.translation.withTranslation
 import cat.receptari.app.domain.transfer.RecipeTransferArchive
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -212,44 +213,32 @@ class RecipeDetailViewModel @Inject constructor(
                 recipeRepository.setFavorite(recipe.id, !recipe.isFavorite)
             }
 
-            is RecipeDetailEvent.SetRating -> viewModelScope.launch {
-                val recipe = uiState.value.recipe ?: return@launch
-                recipeRepository.save(recipe.copy(rating = event.rating))
-            }
+            is RecipeDetailEvent.SetRating -> updateRecipe { it.copy(rating = event.rating) }
 
-            is RecipeDetailEvent.SetFolder -> viewModelScope.launch {
-                val recipe = uiState.value.recipe ?: return@launch
-                recipeRepository.save(recipe.copy(folder = event.folder))
-            }
+            is RecipeDetailEvent.SetFolder -> updateRecipe { it.copy(folder = event.folder) }
 
-            is RecipeDetailEvent.SetNotes -> viewModelScope.launch {
-                val recipe = uiState.value.recipe ?: return@launch
-                // Blank means no note; the text is otherwise kept exactly as written.
-                recipeRepository.save(recipe.copy(notes = event.notes.trim().takeIf { it.isNotEmpty() }))
+            // Blank means no note; the text is otherwise kept exactly as written.
+            is RecipeDetailEvent.SetNotes -> updateRecipe { recipe ->
+                recipe.copy(notes = event.notes.trim().takeIf { it.isNotEmpty() })
             }
 
             is RecipeDetailEvent.FolderCreateRequested -> viewModelScope.launch {
                 val name = event.name.trim()
                 if (name.isEmpty()) return@launch
-                val recipe = uiState.value.recipe ?: return@launch
                 val folder = folderRepository.create(name, event.color, event.icon)
-                recipeRepository.save(recipe.copy(folder = folder))
+                recipeRepository.update(recipeId) { it.copy(folder = folder) }
             }
 
             is RecipeDetailEvent.AddTag -> viewModelScope.launch {
-                val recipe = uiState.value.recipe ?: return@launch
-                val cleanName = event.tagName.trim()
-                if (cleanName.isEmpty()) return@launch
-                if (recipe.tags.any { it.name.equals(cleanName, ignoreCase = true) }) return@launch
-                val existingNames = recipe.tags.map { it.name }
-                val newTags = tagRepository.findOrCreate(existingNames + cleanName)
-                recipeRepository.save(recipe.copy(tags = newTags))
+                val added = tagRepository.findOrCreate(listOf(event.tagName)).firstOrNull()
+                    ?: return@launch
+                recipeRepository.update(recipeId) { recipe ->
+                    recipe.copy(tags = (recipe.tags + added).distinctBy { it.id })
+                }
             }
 
-            is RecipeDetailEvent.RemoveTag -> viewModelScope.launch {
-                val recipe = uiState.value.recipe ?: return@launch
-                val updatedTags = recipe.tags.filterNot { it.name.equals(event.tagName, ignoreCase = true) }
-                recipeRepository.save(recipe.copy(tags = updatedTags))
+            is RecipeDetailEvent.RemoveTag -> updateRecipe { recipe ->
+                recipe.copy(tags = recipe.tags.filterNot { it.name.equals(event.tagName, ignoreCase = true) })
             }
 
             // An accidental double tap would inflate the log, so every mark offers an undo
@@ -303,6 +292,10 @@ class RecipeDetailViewModel @Inject constructor(
         }
     }
 
+    private fun updateRecipe(transform: (Recipe) -> Recipe) {
+        viewModelScope.launch { recipeRepository.update(recipeId, transform) }
+    }
+
     private fun share() {
         if (isSharing.value) return
         isSharing.value = true
@@ -322,7 +315,10 @@ class RecipeDetailViewModel @Inject constructor(
         viewModelScope.launch {
             translateRecipe(recipe, target)
                 .onSuccess { translated ->
-                    runCatching { recipeRepository.save(translated) }
+                    // The model takes seconds, and the recipe stays editable meanwhile.
+                    runCatching {
+                        recipeRepository.update(recipeId) { it.withTranslation(translated) }
+                    }
                         .onSuccess {
                             if (translated.displayLanguage != null) {
                                 translatedLanguages.value += target

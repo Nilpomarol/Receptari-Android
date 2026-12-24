@@ -2,6 +2,7 @@ package cat.receptari.app.domain.scaling
 
 import cat.receptari.app.domain.model.Ingredient
 import cat.receptari.app.domain.model.IngredientSection
+import cat.receptari.app.domain.parser.IngredientParser
 import kotlin.math.abs
 
 /**
@@ -29,12 +30,22 @@ object ServingScaler {
     fun scale(ingredient: Ingredient, factor: Double?): ScaledIngredient {
         val applies = factor != null && abs(factor - 1.0) > EPSILON && ingredient.quantity != null
 
+        // The number that gets replaced on screen is the one in the text, so that is the one to
+        // multiply. The stored copy may predate a parser fix: "1½" used to be saved as 1.
+        val written = if (applies) {
+            IngredientParser.leadingMeasurement(ingredient.displayText ?: ingredient.originalText)
+        } else {
+            null
+        }
+        val quantity = written?.quantity ?: ingredient.quantity
+        val quantityMax = if (written != null) written.quantityMax else ingredient.quantityMax
+
         return ScaledIngredient(
             id = ingredient.id,
             // An ingredient with no numeric quantity — "sal al gust", "un grapat de julivert"
             // — passes through completely untouched (PRD §3.3).
-            quantity = if (applies) ingredient.quantity!! * factor!! else ingredient.quantity,
-            quantityMax = if (applies) ingredient.quantityMax?.times(factor!!) else ingredient.quantityMax,
+            quantity = if (applies) quantity!! * factor!! else quantity,
+            quantityMax = if (applies) quantityMax?.times(factor!!) else quantityMax,
             unit = ingredient.unit,
             name = ingredient.name,
             note = ingredient.note,

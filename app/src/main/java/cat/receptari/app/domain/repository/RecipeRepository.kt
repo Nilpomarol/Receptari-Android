@@ -24,6 +24,14 @@ interface RecipeRepository {
      */
     suspend fun save(recipe: Recipe)
 
+    /**
+     * Changes a stored recipe starting from what is stored *now*. Anything that edits part of
+     * a recipe goes through here: saving a copy read earlier would undo whatever changed since.
+     *
+     * Returns false, without calling [transform], when the recipe does not exist.
+     */
+    suspend fun update(id: String, transform: (Recipe) -> Recipe): Boolean
+
     /** Deletes the recipe, its children, and its image file. */
     suspend fun delete(id: String)
 

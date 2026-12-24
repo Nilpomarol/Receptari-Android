@@ -73,6 +73,20 @@ class ScaledIngredientDisplayTest {
         assertEquals("1 ½ cs d'oli", scaled("1 cullerada d'oli", 1.5).displayText(ca))
     }
 
+    @Test
+    fun `every way of writing a quantity scales as a whole`() {
+        assertEquals("710 ml flour", scaled("1½ cups flour", 2.0).displayText(ca))
+        assertEquals("710 ml flour", scaled("1-1/2 cups flour", 2.0).displayText(ca))
+        assertEquals("2–4 cebes", scaled("1 o 2 cebes", 2.0).displayText(ca))
+        assertEquals("2000 g farina", scaled("1.000 g farina", 2.0).displayText(ca))
+    }
+
+    @Test
+    fun `a stored quantity from an older parser does not win over the text`() {
+        val stale = Ingredient(id = "i1", quantity = 1.0, unit = "tsp", originalText = "1½ tsp salt")
+        assertEquals("3 tsp salt", ServingScaler.scale(stale, 2.0).displayText(ca))
+    }
+
     // --- rounding that suits what is being measured -------------------------------
 
     @Test

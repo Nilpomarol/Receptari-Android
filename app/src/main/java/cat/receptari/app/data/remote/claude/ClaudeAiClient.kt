@@ -2,6 +2,7 @@ package cat.receptari.app.data.remote.claude
 
 import android.util.Base64
 import cat.receptari.app.core.util.IoDispatcher
+import cat.receptari.app.data.image.downscaledJpeg
 import cat.receptari.app.domain.ai.AiClient
 import cat.receptari.app.domain.ai.AiError
 import cat.receptari.app.domain.ai.DraftRecipe
@@ -100,10 +101,10 @@ class ClaudeAiClient @Inject constructor(
                                 .mediaType(Base64ImageSource.MediaType.IMAGE_JPEG)
                                 .data(
                                     Base64.encodeToString(
-                                        // A 12 MP phone photo is ~4 MB and gets resized
-                                        // server-side anyway, so shrinking here costs
-                                        // nothing in quality and saves the user's data.
-                                        JpegDownscaler.downscale(bytes),
+                                        // A 12 MP phone photo is ~4 MB; text stays
+                                        // legible at this size and it saves the user's data.
+                                        runCatching { downscaledJpeg(bytes, MAX_IMAGE_EDGE_PX) }
+                                            .getOrDefault(bytes),
                                         Base64.NO_WRAP,
                                     ),
                                 )
@@ -228,6 +229,8 @@ class ClaudeAiClient @Inject constructor(
 
         /** Comfortably above the longest realistic recipe; truncation is unrecoverable. */
         const val MAX_TOKENS = 8_192L
+
+        const val MAX_IMAGE_EDGE_PX = 1568
 
         const val CREDIT_MARKER = "credit balance"
 

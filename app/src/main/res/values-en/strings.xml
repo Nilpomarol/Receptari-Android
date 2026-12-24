@@ -226,6 +226,7 @@
     <string name="folder_empty_body">Add recipes to it from the editor.</string>
     <string name="folders_add_hint">Folder name</string>
     <string name="folders_add">Create</string>
+    <string name="folders_name_taken">You already have a folder with that name.</string>
     <string name="folders_rename">Rename</string>
     <string name="folders_delete">Delete folder</string>
     <string name="folders_delete_confirm_title">Delete this folder?</string>

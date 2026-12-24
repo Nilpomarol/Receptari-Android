@@ -55,6 +55,29 @@
 1 a 2 cebollas | 1 | 2 | null | cebollas | null
 2 to 3 cloves | 2 | 3 | clove | null | null
 200-250 g flour | 200 | 250 | g | flour | null
+1 o 2 cebes | 1 | 2 | null | cebes | null
+2 or 3 eggs | 2 | 3 | null | eggs | null
+7 u 8 fulles | 7 | 8 | leaf | null | null
+1 1/2-2 cups milk | 1.5 | 2 | cup | milk | null
+½-1 tsp salt | 0.5 | 1 | tsp | salt | null
+1-1 1/2 cups milk | 1 | 1.5 | cup | milk | null
+
+# --- Mixed numbers, however they are joined -------------------------------------
+1½ cups flour | 1.5 | null | cup | flour | null
+1-1/2 cups flour | 1.5 | null | cup | flour | null
+1 i 1/2 tasses de llet | 1.5 | null | cup | llet | null
+1 y 1/2 tazas de leche | 1.5 | null | cup | leche | null
+11/2 cups flour | 5.5 | null | cup | flour | null
+
+# --- Thousands separators: only where the unit is small enough to need one -------
+1.000 g farina | 1000 | null | g | farina | null
+1,500 ml water | 1500 | null | ml | water | null
+1.000-1.200 g de vedella | 1000 | 1200 | g | vedella | null
+1.500 kg de patates | 1.5 | null | kg | patates | null
+0.125 g safrà | 0.125 | null | g | safrà | null
+
+# --- Typographic apostrophe -----------------------------------------------------
+2 grans d’all | 2 | null | clove | all | null
 
 # --- Unit written against the number --------------------------------------------
 200g farina | 200 | null | g | farina | null

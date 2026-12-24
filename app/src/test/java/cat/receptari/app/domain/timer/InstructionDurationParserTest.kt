@@ -24,7 +24,17 @@ class InstructionDurationParserTest {
 
     @Test
     fun `rejects ambiguous ranges and missing durations`() {
-        assertNull(InstructionDurationParser.parseMinutes("Cook for 10–12 minutes."))
+        listOf(
+            "Cook for 10–12 minutes.",
+            "Coure de 10 a 15 minuts.",
+            "Cook for 10 to 15 minutes.",
+            "Cocer 1 o 2 horas.",
+            "Cook for 10 minutes to 15 minutes.",
+            "Coure entre 10 i 15 minuts.",
+        ).forEach {
+            assertNull(it, InstructionDurationParser.parseMinutes(it))
+            assertTrue(it, InstructionDurationParser.containsDuration(it))
+        }
         assertNull(InstructionDurationParser.parseMinutes("Escalfa el forn a 180 graus."))
     }
 
